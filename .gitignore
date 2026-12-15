@@ -1,0 +1,14 @@
+# The built program
+/klip
+
+# Projects and exports made while trying it out
+*.klip
+*.mp4
+*.mov
+*.webm
+*.gif
+*.mp3
+*.wav
+.*.part.*
+
+.DS_Store
