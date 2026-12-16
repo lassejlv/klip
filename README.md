@@ -4,7 +4,7 @@ A video editor in the terminal. Go for the interface and the sound mix, ffmpeg f
 
 ## Install
 
-You need Go 1.27 or newer and both `ffmpeg` and `ffprobe` on your `PATH` (`brew install ffmpeg` on macOS).
+You need Go 1.27 or newer. The terminal editor and video exports also need `ffmpeg` and `ffprobe` on your `PATH` (`brew install ffmpeg` on macOS).
 
 ```sh
 go install github.com/lassejlv/klip@latest
@@ -21,6 +21,20 @@ klip export holiday.klip holiday.mp4
 ```
 
 Drop files on the window to add them. Press `?` for all keys. In a terminal with the Kitty graphics protocol (Termy, Ghostty, Kitty) everything is drawn with real pixels. In other terminals, and inside tmux, it uses dithered characters instead. `KLIP_GRAPHICS=off` forces that.
+
+## Dither Studio
+
+```sh
+klip dither                  # try the sample or drop in a file
+klip dither photo.jpg
+klip dither demo.mp4         # scrub to a frame
+```
+
+Klip opens a local browser workspace powered by [diths](https://diths.design). Pick a preset, try a different algorithm, or click an ink to change its color. Drag the divider in **Split** to compare against the original. The filename menu also has five generated patterns to try without a file.
+
+Export the current image or video frame as PNG, WebP or SVG, or save the diths recipe as JSON. Images over 4096 pixels on the long side are scaled down before processing. The studio uses your browser's media decoders and doesn't render whole videos.
+
+Everything runs locally. No separate `dith` install or network connection is needed. Press `Ctrl+C` in the terminal to stop the server. To choose the port and open the printed address yourself, run `klip dither --no-browser --port 8080`.
 
 ## Cut a highlight
 
@@ -69,5 +83,8 @@ From the repository root, run `go build -o klip .` to build locally or `go insta
 | `kitty.go`, `shm_*.go`, `pixels.go` | the Kitty graphics protocol, and everything drawn with pixels |
 | `player.go`, `mixer.go` | preview, and the sound mix the export also uses |
 | `filters.go`, `export.go` | ffmpeg filters shared by preview and export |
+| `studio.go`, `studio/` | local Dither Studio, embedded into the Go binary |
+
+Studio assets are checked in so `go install` needs no frontend build. The browser engine is `diths@1.0.0` (`bun build node_modules/diths/dist/index.js --target=browser --minify --outfile=studio/assets/diths.js`), the font is Inter Latin from `@fontsource-variable/inter@5.3.2`, and the two-tone icons are from [Lunicons](https://lunicons.app). Licenses for diths and Inter are in `studio/assets/`.
 
 `go test .` renders real films and checks that picture and sound stay together, and throws random input at the whole app.

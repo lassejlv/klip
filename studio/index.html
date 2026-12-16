@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dither Studio · Klip</title>
+  <link rel="icon" href="icons/image.svg">
+  <link rel="stylesheet" href="studio.css">
+  <script type="module" src="studio.js"></script>
+</head>
+<body>
+  <header>
+    <canvas id="mark" width="28" height="28" aria-hidden="true"></canvas>
+    <h1>Dither Studio</h1>
+    <a href="https://diths.design" target="_blank" rel="noreferrer">Powered by diths</a>
+    <div class="actions">
+      <button id="theme" aria-label="Switch to dark mode"><i class="moon"></i></button>
+      <button id="open"><i class="upload"></i>Import</button>
+      <input type="file" id="file" hidden accept="image/*,video/*">
+      <button class="primary" id="export" disabled><i class="download"></i>Export<i class="down"></i></button>
+    </div>
+  </header>
+  <main>
+    <section id="workspace" aria-label="Preview">
+      <div class="bar">
+        <button id="sources" aria-label="Choose source"><i class="image"></i><span id="filename">Fuji.jpg</span><i class="down"></i></button>
+        <span id="dimensions"></span>
+        <div class="modes" role="group" aria-label="Compare">
+          <button data-mode="original" aria-pressed="false">Original</button>
+          <button data-mode="split" aria-pressed="false">Split</button>
+          <button data-mode="result" aria-pressed="true">Dithered</button>
+        </div>
+      </div>
+      <div id="stage">
+        <div id="art">
+          <canvas id="original" aria-label="Original media"></canvas>
+          <canvas id="result" aria-label="Dithered image"></canvas>
+          <input id="split" type="range" aria-label="Comparison divider" hidden>
+        </div>
+        <div id="drop" hidden>Drop an image or video</div>
+      </div>
+      <div id="scrub" hidden>
+        <label for="time">Frame</label><input id="time" type="range" min="0" step="0.01"><output for="time"></output>
+      </div>
+      <div class="bottom">
+        <div role="status" id="status"></div>
+        <div class="zoom">
+          <button id="smaller" aria-label="Zoom out"><i class="minus"></i></button>
+          <button id="scale" title="Fit to workspace">Fit</button>
+          <button id="larger" aria-label="Zoom in"><i class="plus"></i></button>
+        </div>
+      </div>
+    </section>
+    <aside aria-label="Dither controls">
+      <div class="line"><h2>Presets</h2><button id="all"><span>All presets</span><i class="down"></i></button></div>
+      <div id="presets"></div>
+      <section class="settings">
+        <div class="line"><label for="algorithm">Algorithm</label><button id="algorithm"><span></span><i class="down"></i></button></div>
+        <div class="line"><label for="palette">Palette</label><button id="palette"><span></span><i class="down"></i></button></div>
+        <div id="inks" aria-label="Edit colors"></div>
+      </section>
+      <section class="settings">
+        <div class="line"><h2>Adjustments</h2><button id="reset"><i class="refresh"></i>Reset</button></div>
+        <div id="sliders"></div>
+        <div class="line"><label for="invert">Invert</label><input id="invert" type="checkbox" role="switch"></div>
+      </section>
+    </aside>
+  </main>
+  <div id="menu" popover="auto"></div>
+</body>
+</html>
