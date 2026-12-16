@@ -37,19 +37,20 @@ type voice struct {
 	stop       func()
 }
 
-func newMixer(ctx context.Context, p *Project, from int) *Mixer {
+func newMixer(ctx context.Context, p *Project, span FrameRange) *Mixer {
 	at := func(f int) int64 { return int64(math.Round(p.secs(f) * rate)) }
-	m := &Mixer{ctx: ctx, pos: at(from), end: at(p.total())}
+	m := &Mixer{ctx: ctx, pos: at(span.From), end: at(span.To)}
+	filmEnd := at(p.total())
 	for _, t := range [][]Clip{p.Video, p.Audio} {
 		for i := range t {
 			c := &t[i]
 			src := p.media(c.Media)
-			if src == nil || !src.HasAudio || c.Volume == 0 || c.Start+c.Len <= from {
+			if src == nil || !src.HasAudio || c.Volume == 0 || c.Start+c.Len <= span.From || c.Start >= span.To {
 				continue
 			}
 			m.srcs = append(m.srcs, &voice{
 				path: src.Path, in: c.In, speed: c.Speed,
-				start: at(c.Start), end: min(at(c.Start+c.Len), m.end),
+				start: at(c.Start), end: min(at(c.Start+c.Len), filmEnd),
 				fin: at(c.FadeIn), fout: at(c.FadeOut), gain: float32(c.Volume) / 100,
 			})
 		}

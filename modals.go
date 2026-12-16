@@ -364,6 +364,15 @@ func (a *App) openExport() {
 	if a.path == "" {
 		name = "film"
 	}
+	if a.p.Selection.To > 0 {
+		name = "highlight"
+		for _, h := range a.p.Highlights {
+			if h.FrameRange == a.p.Selection {
+				name = h.Name
+				break
+			}
+		}
+	}
 	m.name = []rune(name)
 	a.modal = m
 }
@@ -451,7 +460,7 @@ func (m *ExportModal) start(a *App) {
 	lastExport = *m
 	m.err = ""
 	ctx, cancel := context.WithCancel(context.Background())
-	j := &ExportJob{p: a.p.clone(), format: f, short: sizes[m.size].Short, quality: m.quality, path: freeName(a.dir, name, f.Ext)}
+	j := &ExportJob{p: a.p.clone(), span: a.p.Selection, format: f, short: sizes[m.size].Short, quality: m.quality, path: freeName(a.dir, name, f.Ext)}
 	run := &running{path: j.path, cancel: cancel, began: time.Now()}
 	a.job = run
 	go func() {
@@ -521,7 +530,11 @@ func (m *ExportModal) draw(a *App) {
 	if m.err != "" {
 		h += 2
 	}
-	r := a.sheet(60, h, "Export")
+	title := "Export"
+	if a.p.Selection.To > 0 {
+		title = "Export selection"
+	}
+	r := a.sheet(60, h, title)
 	f := formats[m.format]
 	w, hh := a.p.size(sizes[m.size].Short)
 	size := fmt.Sprintf("%s, %d × %d", sizes[m.size].Name, w, hh)
@@ -559,7 +572,8 @@ func (m *ExportModal) draw(a *App) {
 		})
 	}
 	s.text(r.x+3, r.y+8, cut("Saved in "+short(a.dir), r.w-6), cDim)
-	s.text(r.x+3, r.y+9, fmt.Sprintf("%s long, %s fps", clock(a.p.secs(a.p.total())), rateName(a.p)), cDim)
+	span := a.p.selection()
+	s.text(r.x+3, r.y+9, fmt.Sprintf("%s long, %s fps", clockFine(a.p.secs(span.To-span.From)), rateName(a.p)), cDim)
 	if m.err != "" {
 		s.text(r.x+3, r.y+11, cut(m.err, r.w-6), cRed)
 	}
@@ -608,6 +622,10 @@ var help = [][][2]string{{
 	{"home end", "start or end"}, {"p", "preview style"}, {"", ""},
 	{"", "See more"},
 	{"+ −", "zoom the timeline"}, {"f", "fit the whole film"}, {"tab", "next clip"}, {"i", "clip settings"},
+	{"", ""}, {"", "Selection"},
+	{"I O", "set start / end at playhead"}, {"1 2 / 3 4", "nudge start / end one frame"},
+	{"space", "loop selection"}, {"esc", "clear selection"},
+	{"b B", "name / browse highlights"},
 }, {
 	{"", "Edit"},
 	{"s", "split at the playhead"}, {"[ ]", "trim start or end to here"}, {"x", "delete"}, {"d", "duplicate"},

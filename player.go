@@ -56,7 +56,7 @@ func play(p *Project, from, w, h int, px bool) *Player {
 	ctx, cancel := context.WithCancel(context.Background())
 	pl := &Player{p: p, px: px, from: from, frames: make(chan Frame, 10), cancel: cancel, asked: time.Now()}
 	go pl.decode(ctx, w, h)
-	pl.mixer = newMixer(ctx, p, from)
+	pl.mixer = newMixer(ctx, p, FrameRange{from, p.selection().To})
 	if card := soundCard(); card != nil {
 		pl.out = card.NewPlayer(pl.mixer)
 		pl.out.SetBufferSize(rate * 8 / 5) // 0.2 s

@@ -544,6 +544,8 @@ func (a *App) drawFooter() {
 		tip = ""
 	case a.inspect:
 		tip = "↑↓ choose, ←→ change, esc done"
+	case a.p.Selection.To > 0:
+		tip = "space loops, 1/2 nudge start, 3/4 nudge end, e exports, esc clears"
 	case t == "title":
 		tip = "enter edits the text, drag to move it, drag the ends to change how long it stays"
 	case t == "audio":
