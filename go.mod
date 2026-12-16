@@ -1,4 +1,4 @@
-module klip
+module github.com/lassejlv/klip
 
 go 1.27
 
