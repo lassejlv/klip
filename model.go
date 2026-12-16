@@ -52,6 +52,26 @@ type Clip struct {
 	Backed bool
 }
 
+type FrameRange struct {
+	From, To int
+}
+
+type Highlight struct {
+	Name string
+	FrameRange
+}
+
+func (r FrameRange) valid(total int) bool {
+	return r.From >= 0 && r.From < r.To && r.To <= total
+}
+
+func (p *Project) selection() FrameRange {
+	if p.Selection.valid(p.total()) {
+		return p.Selection
+	}
+	return FrameRange{0, p.total()}
+}
+
 type Project struct {
 	FPSNum, FPSDen int
 	Shape          string
@@ -60,6 +80,8 @@ type Project struct {
 	Audio          []Clip
 	Titles         []Clip
 	NextID         int
+	Selection      FrameRange  `json:",omitzero"`
+	Highlights     []Highlight `json:",omitempty"`
 }
 
 const (
@@ -78,6 +100,7 @@ func (p *Project) clone() *Project {
 	q.Video = append([]Clip(nil), p.Video...)
 	q.Audio = append([]Clip(nil), p.Audio...)
 	q.Titles = append([]Clip(nil), p.Titles...)
+	q.Highlights = append([]Highlight(nil), p.Highlights...)
 	return &q
 }
 
@@ -107,6 +130,12 @@ func (p *Project) tidy() {
 	}
 	for _, t := range [][]Clip{p.Audio, p.Titles} {
 		sort.SliceStable(t, func(i, j int) bool { return t[i].Start < t[j].Start })
+	}
+	if p.Selection != (FrameRange{}) {
+		p.Selection.To = min(p.Selection.To, p.total())
+		if !p.Selection.valid(p.total()) {
+			p.Selection = FrameRange{}
+		}
 	}
 }
 

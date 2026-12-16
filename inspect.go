@@ -150,6 +150,14 @@ func (a *App) setRate(name string) {
 		head := a.p.secs(a.head)
 		a.p.FPSNum, a.p.FPSDen = n, 1
 		k := a.p.fps() / old
+		rescale := func(r *FrameRange) {
+			r.From = int(math.Round(float64(r.From) * k))
+			r.To = int(math.Round(float64(r.To) * k))
+		}
+		rescale(&a.p.Selection)
+		for i := range a.p.Highlights {
+			rescale(&a.p.Highlights[i].FrameRange)
+		}
 		for _, t := range [][]Clip{a.p.Video, a.p.Audio, a.p.Titles} {
 			for i := range t {
 				end := int(math.Round(float64(t[i].Start+t[i].Len) * k))

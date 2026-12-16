@@ -493,6 +493,9 @@ func (a *App) nudge(d int) {
 // ---------------------------------------------------------------- playback
 
 func (a *App) seek(f int) {
+	if r := a.p.Selection; r.To > 0 && (f < r.From || f >= r.To) {
+		a.halt()
+	}
 	a.head = clamp(f, 0, a.p.total())
 	a.redraw = true
 	if a.player != nil {
@@ -511,15 +514,16 @@ func (a *App) toggle() {
 		a.say("Drop a video on the window to begin")
 		return
 	}
-	if a.head >= a.p.total()-1 {
-		a.head = 0
-		a.reveal()
-	}
 	a.start()
 }
 
 func (a *App) start() {
 	a.restartAt = time.Time{}
+	r := a.p.selection()
+	if a.head < r.From || a.head >= r.To-1 {
+		a.head = r.From
+		a.reveal()
+	}
 	a.player = play(a.p.clone(), a.head, a.lay.pw, a.lay.ph, a.px())
 	a.plays++
 }
@@ -550,6 +554,12 @@ func (a *App) tick() {
 			}
 		} else {
 			f := a.player.now()
+			if r := a.p.Selection; r.To > 0 && f >= r.To {
+				a.halt()
+				a.seek(r.From)
+				a.start()
+				return
+			}
 			if pix, at := a.player.frame(f); pix != nil {
 				a.live, a.liveKey, a.redraw = pix, fmt.Sprintf("live %d %d", a.plays, at), true
 			}
@@ -608,7 +618,7 @@ func (a *App) open(path string) {
 	if path == autosavePath() {
 		a.path = ""
 	}
-	a.undo, a.redo, a.head, a.sel, a.scroll, a.fitted, a.redraw = nil, nil, 0, 0, 0, true, true
+	a.undo, a.redo, a.head, a.sel, a.scroll, a.fitted, a.redraw = nil, nil, p.Selection.From, 0, 0, true, true
 	a.fit()
 }
 
@@ -790,7 +800,24 @@ func (a *App) key(k string) {
 	case "shift+tab":
 		a.selectNext(-1)
 	case "esc":
+		if a.p.Selection.To > 0 {
+			a.halt()
+			a.edit("", func() { a.p.Selection = FrameRange{} })
+			a.say("Selection cleared, export will save the whole film")
+			return
+		}
 		a.sel, a.selMedia, a.inspect = 0, 0, false
+	case "I", "O", "1", "2", "3", "4":
+		a.markRange(k)
+	case "b":
+		a.bookmark()
+	case "B":
+		if len(a.p.Highlights) == 0 {
+			a.say("Mark a range with I and O, then press b to name it")
+			return
+		}
+		a.halt()
+		a.modal = &HighlightsModal{}
 	case "i", "enter":
 		if c, t := a.selected(); c != nil && t == "title" && k == "enter" {
 			a.editText(c)

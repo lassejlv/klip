@@ -106,8 +106,16 @@ func (a *App) drawTimeline() {
 
 	// Tools on the left, zoom on the right.
 	x := 1
-	for _, t := range [][2]string{{"s", "Split"}, {"x", "Delete"}, {"d", "Duplicate"}, {"t", "Title"}, {"z", "Undo"}, {"Z", "Redo"}} {
-		if x > s.W-30 {
+	tools := [][2]string{{"s", "Split"}, {"x", "Delete"}, {"d", "Duplicate"}, {"t", "Title"}, {"z", "Undo"}, {"Z", "Redo"}}
+	if r := a.p.Selection; r.To > 0 {
+		x = s.text(2, b.y, cut("In "+clockFine(a.p.secs(r.From))+"   Out "+clockFine(a.p.secs(r.To)), s.W-28), cStone) + 1
+		tools = [][2]string{{"e", "Export selection"}, {"b", "Name"}, {"esc", "Clear"}}
+	}
+	if len(a.p.Highlights) > 0 {
+		tools = append([][2]string{{"B", fmt.Sprintf("Highlights (%d)", len(a.p.Highlights))}}, tools...)
+	}
+	for _, t := range tools {
+		if x+textWidth(t[0])+textWidth(t[1])+3 > s.W-24 {
 			break
 		}
 		k := t[0]
@@ -188,6 +196,16 @@ func (a *App) drawTimeline() {
 
 func (a *App) drawRuler() {
 	l, s := a.lay, a.scr
+	if r := a.p.Selection; r.To > 0 {
+		left := max(l.tx, a.colOf(r.From))
+		right := min(l.tx+l.tw, a.colOf(r.To-1)+1)
+		if right > left {
+			a.chip(left, l.ruler, right-left, 1, cPop)
+			for x := left; x < right; x++ {
+				s.text(x, l.ruler, "━", cMuted)
+			}
+		}
+	}
 	every := 1.0
 	for _, every = range []float64{0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800} {
 		if every*a.p.fps()/a.zoom >= 12 {

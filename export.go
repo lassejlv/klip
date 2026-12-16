@@ -32,6 +32,7 @@ var qualities = []string{"High", "Medium", "Small file"}
 
 type ExportJob struct {
 	p       *Project
+	span    FrameRange
 	format  Format
 	short   int
 	quality int
@@ -39,24 +40,31 @@ type ExportJob struct {
 }
 
 // run renders the film. progress gets 0..1.
-func (j *ExportJob) run(ctx context.Context, progress func(float64)) (err error) {
+func (j *ExportJob) run(ctx context.Context, progress func(float64)) error {
 	p := j.p
 	p.tidy()
-	total := p.total()
-	if total == 0 {
+	span := j.span
+	if p.total() == 0 {
 		return errors.New("the timeline is empty")
 	}
+	if span == (FrameRange{}) {
+		span.To = p.total()
+	}
+	if !span.valid(p.total()) {
+		return errors.New("selection is outside the timeline")
+	}
+	total := span.To - span.From
 	tmp, err := os.MkdirTemp("", "klip")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	part := filepath.Join(filepath.Dir(j.path), "."+filepath.Base(j.path)+".part."+j.format.Ext)
-	defer func() {
-		if err != nil {
-			os.Remove(part)
-		}
-	}()
+	staging, err := os.MkdirTemp(filepath.Dir(j.path), ".klip-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(staging)
+	part := filepath.Join(staging, "film."+j.format.Ext)
 
 	// Sound first: the same mixer as the preview, into one raw file.
 	sound := filepath.Join(tmp, "mix.f32")
@@ -65,7 +73,7 @@ func (j *ExportJob) run(ctx context.Context, progress func(float64)) (err error)
 		if err != nil {
 			return err
 		}
-		m := newMixer(ctx, p, 0)
+		m := newMixer(ctx, p, span)
 		_, err = io.Copy(f, struct{ io.Reader }{m})
 		m.close()
 		if e := f.Close(); err == nil {
@@ -101,8 +109,18 @@ func (j *ExportJob) run(ctx context.Context, progress func(float64)) (err error)
 	w, h := p.size(j.short)
 	fps := fmt.Sprintf("%d/%d", p.FPSNum, p.FPSDen)
 	var g strings.Builder
+	var clips int
 	for i := range p.Video {
 		c := &p.Video[i]
+		first, end := max(0, span.From-c.Start), min(c.Len, span.To-c.Start)
+		if first >= end {
+			continue
+		}
+		seek := first
+		if first < c.FadeIn {
+			seek = 0
+		}
+		seek = min(seek, max(0, c.Len-c.FadeOut))
 		m := p.media(c.Media)
 		if m == nil {
 			return errors.New("a clip has lost its file")
@@ -111,36 +129,40 @@ func (j *ExportJob) run(ctx context.Context, progress func(float64)) (err error)
 			return fmt.Errorf("%s has been moved or deleted", m.Name)
 		}
 		if m.Kind == "image" {
-			n := input("-loop", "1", "-framerate", fps, "-t", sec(p.secs(c.Len)+0.2), "-i", m.file())
+			n := input("-loop", "1", "-framerate", fps, "-t", sec(p.secs(end-seek)+0.2), "-i", m.file())
 			fmt.Fprintf(&g, "[%d:v]setpts=PTS-STARTPTS,", n)
 		} else {
-			n := input("-ss", sec(c.In), "-t", sec(p.secs(c.Len)*c.Speed+0.3), "-i", m.Path)
+			n := input("-ss", sec(c.In+p.secs(seek)*c.Speed), "-t", sec(p.secs(end-seek)*c.Speed+0.3), "-i", m.Path)
 			fmt.Fprintf(&g, "[%d:v]setpts=(PTS-STARTPTS)/%.5f,", n, c.Speed)
 		}
 		// Every clip is exactly as many frames as on the timeline, so picture
 		// and sound cannot drift apart.
 		fmt.Fprintf(&g, "fps=%s,%s,tpad=stop=-1:stop_mode=clone,trim=end_frame=%d,setpts=PTS-STARTPTS", fps,
-			pictureFilters(c, m, w, h, true), c.Len)
-		if c.FadeIn > 0 {
+			pictureFilters(c, m, w, h, true), end-seek)
+		if c.FadeIn > first {
 			fmt.Fprintf(&g, ",fade=in:0:%d", c.FadeIn)
 		}
-		if c.FadeOut > 0 {
-			fmt.Fprintf(&g, ",fade=out:%d:%d", c.Len-c.FadeOut, c.FadeOut)
+		if c.FadeOut > c.Len-end {
+			fmt.Fprintf(&g, ",fade=out:%d:%d", max(0, c.Len-c.FadeOut-seek), c.FadeOut)
 		}
-		fmt.Fprintf(&g, ",format=yuv444p,setsar=1[v%d];\n", i)
+		if first > seek {
+			fmt.Fprintf(&g, ",trim=start_frame=%d,setpts=PTS-STARTPTS", first-seek)
+		}
+		fmt.Fprintf(&g, ",format=yuv444p,setsar=1[v%d];\n", clips)
+		clips++
 	}
-	if len(p.Video) == 0 {
+	if clips == 0 {
 		fmt.Fprintf(&g, "color=black:s=%dx%d:r=%s:d=%s,format=yuv444p[film];\n", w, h, fps, dur)
 	} else {
-		for i := range p.Video {
+		for i := range clips {
 			fmt.Fprintf(&g, "[v%d]", i)
 		}
-		fmt.Fprintf(&g, "concat=n=%d:v=1:a=0[film];\n", len(p.Video))
+		fmt.Fprintf(&g, "concat=n=%d:v=1:a=0[film];\n", clips)
 	}
 	last := "film"
 	for i := range p.Titles {
 		c := &p.Titles[i]
-		if c.Start >= total || strings.TrimSpace(c.Text) == "" {
+		if c.Start >= span.To || c.Start+c.Len <= span.From || strings.TrimSpace(c.Text) == "" {
 			continue
 		}
 		file := filepath.Join(tmp, fmt.Sprintf("title%d.png", i))
@@ -155,8 +177,8 @@ func (j *ExportJob) run(ctx context.Context, progress func(float64)) (err error)
 		if c.FadeOut > 0 {
 			fmt.Fprintf(&g, ",fade=out:%d:%d:alpha=1", c.Len-c.FadeOut, c.FadeOut)
 		}
-		fmt.Fprintf(&g, ",setpts=PTS+%s/TB[t%d];\n[%s][t%d]overlay=eof_action=pass:format=auto[o%d];\n",
-			sec(p.secs(c.Start)), i, last, i, i)
+		fmt.Fprintf(&g, ",trim=start_frame=%d,setpts=PTS-STARTPTS+%d[t%d];\n[%s][t%d]overlay=eof_action=pass:format=auto[o%d];\n",
+			max(0, span.From-c.Start), max(0, c.Start-span.From), i, last, i, i)
 		last = fmt.Sprintf("o%d", i)
 	}
 	switch j.format.Ext {
@@ -215,7 +237,17 @@ func (j *ExportJob) render(ctx context.Context, args []string, part string, secs
 		lines := strings.Split(strings.TrimSpace(errs.String()), "\n")
 		return errors.New(lines[len(lines)-1])
 	}
-	return os.Rename(part, j.path)
+	dest, err := os.OpenFile(j.path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	if err = dest.Close(); err == nil {
+		err = os.Rename(part, j.path)
+	}
+	if err != nil {
+		os.Remove(j.path)
+	}
+	return err
 }
 
 // freeName adds a number rather than replacing a file.
