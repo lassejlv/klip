@@ -106,7 +106,7 @@ func (a *App) drawTimeline() {
 
 	// Tools on the left, zoom on the right.
 	x := 1
-	tools := [][2]string{{"s", "Split"}, {"x", "Delete"}, {"d", "Duplicate"}, {"t", "Title"}, {"z", "Undo"}, {"Z", "Redo"}}
+	tools := [][2]string{{"s", "Split"}, {"x", "Delete"}, {"D", "Dither"}, {"d", "Duplicate"}, {"t", "Title"}, {"z", "Undo"}, {"Z", "Redo"}}
 	if r := a.p.Selection; r.To > 0 {
 		x = s.text(2, b.y, cut("In "+clockFine(a.p.secs(r.From))+"   Out "+clockFine(a.p.secs(r.To)), s.W-28), cStone) + 1
 		tools = [][2]string{{"e", "Export selection"}, {"b", "Name"}, {"esc", "Clear"}}
@@ -281,6 +281,9 @@ func (a *App) drawClip(c *Clip, kind string, y, h int) {
 	label := c.Text
 	if m != nil {
 		label = m.Name
+		if c.Dither.Preset != "" {
+			label = c.Dither.Preset + "  " + label
+		}
 		if c.Speed != 1 {
 			label = speedName(c.Speed) + "  " + label
 		}

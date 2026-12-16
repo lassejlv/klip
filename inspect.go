@@ -118,9 +118,19 @@ func (a *App) props() (string, string, []Prop) {
 	if m != nil && m.HasAudio {
 		ps = append(ps, volume)
 	}
+	printName := c.Dither.Preset
+	clipLooks := looks
+	if printName == "" {
+		printName = "Off"
+		clipLooks = quickLooks
+		if c.Look == "Dither" {
+			printName = "Mono"
+		}
+	}
 	return name, length, append(ps,
 		fade("Fade in", &c.FadeIn), fade("Fade out", &c.FadeOut),
-		a.choice("Look", looks, &c.Look),
+		Prop{name: "Dither  D", value: printName, frac: -1, open: a.openDither},
+		a.choice("Look", clipLooks, &c.Look),
 		a.number("bright", "Brightness", signed(c.Bright), &c.Bright, -100, 100, 5),
 		a.number("contrast", "Contrast", signed(c.Contrast), &c.Contrast, -100, 100, 5),
 		a.number("color", "Color", signed(c.Color), &c.Color, -100, 100, 5),
