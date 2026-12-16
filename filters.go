@@ -11,7 +11,8 @@ import (
 
 const sdr = "scale=out_primaries=bt709:out_transfer=bt709:out_color_matrix=bt709:intent=perceptual"
 
-var looks = []string{"None", "Mono", "Warm", "Cool", "Faded", "Dither"}
+var looks = []string{"None", "Mono", "Warm", "Cool", "Faded"}
+var quickLooks = append(looks, "Dither")
 
 // pictureFilters is everything that happens to a clip's picture except its
 // timing and fades. The frame is w*h afterwards.
@@ -56,6 +57,9 @@ func pictureFilters(c *Clip, m *Media, w, h int, export bool) string {
 	case "Faded":
 		add("curves=all='0/0.1 0.5/0.52 1/0.93',eq=saturation=0.72")
 	case "Dither":
+		if c.Dither.Preset != "" {
+			break
+		}
 		add("hue=s=0,eq=contrast=1.15")
 		if export { // big square dots, like the preview
 			k := max(2, int(math.Round(float64(min(w, h))/270)))
@@ -64,6 +68,9 @@ func pictureFilters(c *Clip, m *Media, w, h int, export bool) string {
 				"lutrgb=r='if(gt(val,127),238,12)':g='if(gt(val,127),237,12)':b='if(gt(val,127),233,12)'",
 				max(2, w/k), max(2, h/k), w, h)
 		}
+	}
+	if c.Dither.Preset != "" {
+		f = append(f, c.Dither.filters(w, h, c.ID))
 	}
 	return strings.Join(f, ",")
 }

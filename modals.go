@@ -264,6 +264,7 @@ func (b *Browser) key(a *App, k string) {
 			return
 		}
 		a.modal = nil
+		a.wantDither = false
 	case "backspace":
 		if b.filter == "" {
 			b.enter(filepath.Dir(b.dir))
@@ -629,7 +630,7 @@ var help = [][][2]string{{
 }, {
 	{"", "Edit"},
 	{"s", "split at the playhead"}, {"[ ]", "trim start or end to here"}, {"x", "delete"}, {"d", "duplicate"},
-	{"c v", "copy, paste"}, {"< >", "move the clip"}, {"m", "mute"}, {"t", "add a title"}, {"z Z", "undo, redo"}, {"", ""},
+	{"c v", "copy, paste"}, {"< >", "move the clip"}, {"m", "mute"}, {"t", "add a title"}, {"D", "Dither Studio"}, {"z Z", "undo, redo"}, {"", ""},
 	{"", "Files"},
 	{"o", "add files, or drop them here"}, {"ctrl+s", "name the project"}, {"n", "new project"}, {"e", "export"},
 }}

@@ -92,7 +92,7 @@ func runCut(args []string) error {
 	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
 		return errors.New("use -o to save the cut, or run in a terminal to adjust it")
 	}
-	return edit(nil, p)
+	return edit(nil, p, false)
 }
 
 func checkOutput(path string) error {

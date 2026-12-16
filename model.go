@@ -38,7 +38,8 @@ type Clip struct {
 	FadeOut int
 
 	Look     string
-	Bright   int // -100..100
+	Dither   DitherSettings `json:",omitzero"`
+	Bright   int            // -100..100
 	Contrast int
 	Color    int
 	Fill     bool

@@ -453,6 +453,10 @@ func (a *App) paintHead(top, bottom int) {
 // paintFilm is the preview: the picture itself, with fades and titles.
 func (a *App) paintFilm(pix []byte, w, h int, key string) {
 	s, r := a.scr, a.lay.canvas
+	mode := a.view
+	if a.printPreview() {
+		mode = "picture"
+	}
 	fade := 1.0
 	var titles []*Clip
 	if a.peek == nil {
@@ -467,8 +471,8 @@ func (a *App) paintFilm(pix []byte, w, h int, key string) {
 		}
 	}
 	s.fill(r.x, r.y, r.w, r.h, cClear)
-	s.paint("film", fmt.Sprintf("%s %s %.3f %d %d", key, a.view, fade, w, h), r.x, r.y, r.w, r.h, layerPart, func() Img {
-		if fade >= 1 && len(titles) == 0 && a.view == "picture" {
+	s.paint("film", fmt.Sprintf("%s %s %.3f %d %d", key, mode, fade, w, h), r.x, r.y, r.w, r.h, layerPart, func() Img {
+		if fade >= 1 && len(titles) == 0 && mode == "picture" {
 			return Img{w, h, false, pix}
 		}
 		out := make([]byte, len(pix))
@@ -476,8 +480,8 @@ func (a *App) paintFilm(pix []byte, w, h int, key string) {
 		for i, v := range pix {
 			out[i] = uint8(int(v) * k >> 8)
 		}
-		if a.view != "picture" {
-			ditherImg(out, 3, w, h, max(2, min(w, h)/250), a.view)
+		if mode != "picture" {
+			ditherImg(out, 3, w, h, max(2, min(w, h)/250), mode)
 		}
 		for _, t := range titles {
 			over(out, w, a.titleLayer(t, w, h), fadeAt(t, a.head))

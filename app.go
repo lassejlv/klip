@@ -42,6 +42,9 @@ type App struct {
 	inspect   bool // keyboard focus is in the inspector
 	inspectAt int
 
+	studio     *printStudio
+	wantDither bool
+
 	player    *Player
 	live      []byte // newest picture while playing
 	restartAt time.Time
@@ -245,6 +248,9 @@ func (a *App) added(got []Media, problem error) {
 	}
 	if problem != nil {
 		a.bad("%s", problem)
+	}
+	if a.wantDither && len(got) > 0 {
+		a.openDither()
 	}
 }
 
@@ -493,7 +499,10 @@ func (a *App) nudge(d int) {
 // ---------------------------------------------------------------- playback
 
 func (a *App) seek(f int) {
-	if r := a.p.Selection; r.To > 0 && (f < r.From || f >= r.To) {
+	if a.studio != nil {
+		r := a.studio.span()
+		f = clamp(f, r.From, r.To-1)
+	} else if r := a.p.Selection; r.To > 0 && (f < r.From || f >= r.To) {
 		a.halt()
 	}
 	a.head = clamp(f, 0, a.p.total())
@@ -519,12 +528,18 @@ func (a *App) toggle() {
 
 func (a *App) start() {
 	a.restartAt = time.Time{}
-	r := a.p.selection()
+	p := a.p.clone()
+	if a.studio != nil {
+		p.Selection = a.studio.span()
+		c, _, _ := p.find(a.studio.clip.ID)
+		*c = a.studio.preview()
+	}
+	r := p.selection()
 	if a.head < r.From || a.head >= r.To-1 {
 		a.head = r.From
 		a.reveal()
 	}
-	a.player = play(a.p.clone(), a.head, a.lay.pw, a.lay.ph, a.px())
+	a.player = play(p, a.head, a.lay.pw, a.lay.ph, a.px())
 	a.plays++
 }
 
@@ -554,7 +569,7 @@ func (a *App) tick() {
 			}
 		} else {
 			f := a.player.now()
-			if r := a.p.Selection; r.To > 0 && f >= r.To {
+			if r := a.player.p.Selection; r.To > 0 && f >= r.To {
 				a.halt()
 				a.seek(r.From)
 				a.start()
@@ -614,12 +629,19 @@ func (a *App) open(path string) {
 		a.store()
 	}
 	a.halt()
+	if a.studio != nil {
+		a.studio.cancel()
+		a.studio = nil
+	}
 	a.p, a.path = p, path
 	if path == autosavePath() {
 		a.path = ""
 	}
 	a.undo, a.redo, a.head, a.sel, a.scroll, a.fitted, a.redraw = nil, nil, p.Selection.From, 0, 0, true, true
 	a.fit()
+	if a.wantDither {
+		a.openDither()
+	}
 }
 
 func (a *App) name() string {
@@ -703,6 +725,9 @@ func (a *App) handle(e Event) {
 		}
 	case "paste":
 		a.redraw = true
+		if a.studio != nil && a.modal == nil {
+			return
+		}
 		if paths := droppedPaths(e.Text); len(paths) > 0 {
 			if _, ok := a.modal.(*TextModal); !ok {
 				a.modal = nil
@@ -726,6 +751,10 @@ func (a *App) handle(e Event) {
 		}
 		if a.modal != nil {
 			a.modal.key(a, e.Key)
+			return
+		}
+		if a.studio != nil {
+			a.studio.key(a, e.Key)
 			return
 		}
 		if a.inspect && a.inspectKey(e.Key) {
@@ -775,6 +804,8 @@ func (a *App) key(k string) {
 		a.remove()
 	case "d":
 		a.duplicate()
+	case "D":
+		a.openDither()
 	case "c":
 		if a.copySel() {
 			a.say("Copied, v pastes it at the playhead")

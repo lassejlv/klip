@@ -25,7 +25,8 @@ const usage = `Klip, a video editor in the terminal
   klip export in.klip out.mp4   export without opening the editor
   klip export in.klip --highlights clips/   save each named range as an MP4
   klip cut demo.mov --from 1:12 --to 1:24 [-o highlight.mp4]
-  klip dither [file]            open Dither Studio in your browser
+  klip dither [file]            open Dither Studio in the terminal editor
+  klip dither --web [file]      open the browser still-image studio
 
 Drop files on the window to add them. Press ? inside for all keys.
 Exports and projects are saved in the folder you start it from.
@@ -47,10 +48,8 @@ func main() {
 		}
 		return
 	}
-	for _, tool := range []string{"ffmpeg", "ffprobe"} {
-		if _, err := exec.LookPath(tool); err != nil {
-			fail("klip needs ffmpeg. Install it with: brew install ffmpeg")
-		}
+	if err := requireFFmpeg(); err != nil {
+		fail(err.Error())
 	}
 	if len(args) > 0 && args[0] == "cut" {
 		if err := runCut(args[1:]); err != nil {
@@ -73,19 +72,32 @@ func main() {
 		}
 		return
 	}
+	if err := openEditor(args, false); err != nil {
+		fail(err.Error())
+	}
+}
+
+func requireFFmpeg() error {
+	for _, tool := range []string{"ffmpeg", "ffprobe"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			return errors.New("klip needs ffmpeg. Install it with: brew install ffmpeg")
+		}
+	}
+	return nil
+}
+
+func openEditor(args []string, dither bool) error {
 	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
-		fail("Run klip in a terminal")
+		return errors.New("Run klip in a terminal")
 	}
 	var files []string
 	for _, f := range args {
 		if _, err := os.Stat(f); err != nil {
-			fail("No such file: " + f)
+			return errors.New("No such file: " + f)
 		}
 		files = append(files, expand(f)...)
 	}
-	if err := edit(files, nil); err != nil {
-		fail(err.Error())
-	}
+	return edit(files, nil, dither)
 }
 
 func fail(msg string) {
@@ -122,7 +134,7 @@ func exportFile(p *Project, span FrameRange, out string) error {
 	return errors.New("the file must end in .mp4, .mov, .webm, .gif, .mp3 or .wav")
 }
 
-func edit(files []string, initial *Project) (err error) {
+func edit(files []string, initial *Project, dither bool) (err error) {
 	t, err := openTerminal()
 	if err != nil {
 		return err
@@ -137,6 +149,7 @@ func edit(files []string, initial *Project) (err error) {
 	}()
 
 	a := newApp(termSize())
+	a.wantDither = dither
 	a.arrange()
 	left := false // there is an unfinished film from last time
 	if p, err := loadProject(autosavePath()); err == nil && len(p.Media) > 0 {
@@ -157,6 +170,8 @@ func edit(files []string, initial *Project) (err error) {
 		a.changed()
 	} else if len(files) > 0 {
 		a.addFiles(files)
+	} else if a.wantDither {
+		a.modal = newBrowser(a.dir)
 	}
 
 	a.asking = time.Now()
@@ -197,6 +212,9 @@ func edit(files []string, initial *Project) (err error) {
 		}
 	}
 	a.halt()
+	if a.studio != nil {
+		a.studio.cancel()
+	}
 	if a.job != nil {
 		a.job.cancel()
 		time.Sleep(100 * time.Millisecond)

@@ -24,10 +24,11 @@ var studioFiles embed.FS
 
 func runStudio(args []string) error {
 	flags := flag.NewFlagSet("dither", flag.ContinueOnError)
-	port := flags.Int("port", 0, "local port (default: choose a free port)")
-	noBrowser := flags.Bool("no-browser", false, "print the address without opening a browser")
+	web := flags.Bool("web", false, "use the browser still-image studio instead of the editor")
+	port := flags.Int("port", 0, "browser studio port (implies --web)")
+	noBrowser := flags.Bool("no-browser", false, "print the browser studio address without opening it (implies --web)")
 	flags.Usage = func() {
-		fmt.Fprintln(flags.Output(), "Usage: klip dither [options] [image or video]")
+		fmt.Fprintln(flags.Output(), "Usage: klip dither [options] [image, video or project]\nPress D on a clip in the editor. Enter applies the look, Esc cancels.")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(args); err != nil {
@@ -38,6 +39,12 @@ func runStudio(args []string) error {
 	}
 	if flags.NArg() > 1 {
 		return errors.New("open one image or video at a time: klip dither [file]")
+	}
+	if !*web && !*noBrowser && *port == 0 {
+		if err := requireFFmpeg(); err != nil {
+			return err
+		}
+		return openEditor(flags.Args(), true)
 	}
 	handler, fragment, err := studioHandler(flags.Arg(0))
 	if err != nil {

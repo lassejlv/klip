@@ -50,6 +50,12 @@ func (a *App) arrange() {
 	if W < 112 && a.sel != 0 && W >= 84 { // narrow: the inspector takes the library's place
 		mw, iw = 0, 32
 	}
+	if a.studio != nil {
+		mw, iw = 0, clamp(W/4, 32, 40)
+		th = clamp(H/5, 5, 10)
+		l.bottom = rect{0, H - 2 - th, W, th}
+		body = l.bottom.y - top - 1
+	}
 	l.media = rect{0, top, mw, body}
 	x := mw
 	if mw > 0 {
@@ -121,12 +127,16 @@ func (a *App) draw() {
 		return
 	}
 	a.arrange()
-	a.drawTop()
-	a.drawMedia()
-	a.drawPreview()
-	a.drawInspector()
-	a.drawTimeline()
-	a.drawFooter()
+	if a.studio != nil {
+		a.studio.draw(a)
+	} else {
+		a.drawTop()
+		a.drawMedia()
+		a.drawPreview()
+		a.drawInspector()
+		a.drawTimeline()
+		a.drawFooter()
+	}
 	if a.ghost != "" && a.drag != nil && a.ghost != "audio" && a.ghost != "video" {
 		t := " " + cut(a.ghost, 28) + " "
 		s.fill(a.mx+1, a.my, textWidth(t), 1, cStone)
@@ -365,6 +375,10 @@ func (a *App) drawPreview() {
 
 	// Transport: time, play, length.
 	y := r.y + r.h - 1
+	if a.studio != nil {
+		a.studio.transport(a, r, y)
+		return
+	}
 	s.text(r.x+2, y, clockFine(a.p.secs(a.head)), cText)
 	s.textRight(r.x+r.w-2, y, clockFine(a.p.secs(a.p.total())), cDim)
 	mid := r.x + r.w/2
@@ -404,7 +418,9 @@ func (a *App) drawFilm(pix []byte) {
 		}
 	}
 	mode := a.view
-	if i := a.p.videoAt(min(a.head, a.p.total()-1)); i >= 0 && a.p.Video[i].Look == "Dither" && mode == "dither" {
+	if a.printPreview() {
+		mode = "sharp"
+	} else if i := a.p.videoAt(min(a.head, a.p.total()-1)); i >= 0 && a.p.Video[i].Look == "Dither" && mode == "dither" {
 		mode = "mono"
 	}
 	s.drawPicture(c.x, c.y, a.lay.pw, a.lay.ph, pix, mode, masks)
@@ -458,6 +474,10 @@ func (a *App) still() (pix []byte, w, h int, key string) {
 			return nil, w, h, ""
 		}
 		c = &a.p.Video[i]
+		if a.studio != nil {
+			preview := a.studio.preview()
+			c = &preview
+		}
 		t = c.In + a.p.secs(min(a.head, a.p.total()-1)-c.Start)*c.Speed
 	}
 	m := a.p.media(c.Media)
@@ -551,7 +571,7 @@ func (a *App) drawFooter() {
 	case t == "audio":
 		tip = "drag to move it, drag the ends to trim, m mutes"
 	case c != nil:
-		tip = "drag to reorder, drag the ends to trim, i opens its settings"
+		tip = "D opens Dither Studio, i opens settings, drag the ends to trim"
 	}
 	s.text(2, y, cut(tip, x-4), cDim)
 }
