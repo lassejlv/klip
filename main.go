@@ -25,6 +25,7 @@ const usage = `Klip, a video editor in the terminal
   klip export in.klip out.mp4   export without opening the editor
   klip export in.klip --highlights clips/   save each named range as an MP4
   klip cut demo.mov --from 1:12 --to 1:24 [-o highlight.mp4]
+  klip dither [file]            open Dither Studio in your browser
 
 Drop files on the window to add them. Press ? inside for all keys.
 Exports and projects are saved in the folder you start it from.
@@ -38,6 +39,12 @@ func main() {
 	}
 	if len(args) >= 2 && args[0] == "cut" && (args[1] == "-h" || args[1] == "--help") {
 		fmt.Println(cutUsage)
+		return
+	}
+	if len(args) > 0 && args[0] == "dither" {
+		if err := runStudio(args[1:]); err != nil {
+			fail(err.Error())
+		}
 		return
 	}
 	for _, tool := range []string{"ffmpeg", "ffprobe"} {
